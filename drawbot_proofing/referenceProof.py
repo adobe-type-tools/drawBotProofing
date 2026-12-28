@@ -29,6 +29,7 @@ import re
 import subprocess
 import CoreText
 
+from dataclasses import dataclass, field
 from fontTools import ttLib
 from itertools import repeat
 from pathlib import Path
@@ -87,6 +88,7 @@ def get_args(args=None):
         '-d', '--directory',
         action='store',
         metavar='FOLDER',
+        type=Path,
         help='folder to crawl (default is using all installed fonts)')
 
     parser.add_argument(
@@ -104,12 +106,16 @@ def get_args(args=None):
     return parser.parse_args(args)
 
 
-class FontFileInfo(object):
-    def __init__(self, font_path, ps_name, font_number=0):
-        self.path = font_path
-        self.suffix = font_path.suffix
-        self.ps_name = ps_name
-        self.font_number = font_number
+@dataclass
+class FontFileInfo:
+    path: str
+    ps_name: str
+    font_number: int = 0
+    suffix: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.path = Path(self.path)
+        self.suffix = self.path.suffix
 
 
 def get_installed_font_path(ps_name):
@@ -214,54 +220,57 @@ def font_path_to_ffi(font_path):
     return ffi_objects
 
 
-def get_available_fonts(args):
+def get_available_fonts(path=None):
     '''
     Return a list of objects, which contain a font’s path, PS name,
     and a font number (if applicable).
     '''
     available_fonts = []
-    if args.directory:
-        directory = Path(args.directory)
-        if directory.is_dir():  # find fonts in directory
+    if path:
+        if path.is_dir():  # find fonts in directory
             font_paths = (
-                list(directory.rglob('*.otf')) +
-                list(directory.rglob('*.OTF')) +
-                list(directory.rglob('*.tt[fc]')) +
-                list(directory.rglob('*.TT[FC]')))
+                list(path.rglob('*.otf'))
+                + list(path.rglob('*.OTF'))
+                + list(path.rglob('*.tt[fc]'))
+                + list(path.rglob('*.TT[FC]')))
 
             for font_path in font_paths:
                 if (
-                    font_path.parent.name != 'AFE' and
+                    font_path.parent.name != 'AFE'
                     # The AFE folder contains weird fonts w/o outlines
-                    font_path.stem not in EXCLUDE_FONTS
+                    and font_path.stem not in EXCLUDE_FONTS
+
                 ):
                     available_fonts.extend(font_path_to_ffi(font_path))
 
-        elif directory.is_file():
-            available_fonts.extend(font_path_to_ffi(directory))
+        elif path.is_file():
+            available_fonts.extend(font_path_to_ffi(path))
         else:
-            print(f'{args.directory} seems to be invalid.')
+            print(f'{path} seems to be invalid.')
 
     else:  # use installed fonts
         installed_fonts = db.installedFonts()
-        print(f'Processing {len(installed_fonts)} installed fonts...')
+        print(f'Processing installed fonts...')
+        # there is a significant difference reported
 
         with multiprocessing.Pool() as pool:
             try:
                 font_paths = pool.map(path_for_ps_name, installed_fonts)
-                # Filter out None values from failed font path lookups
-                valid_font_paths = [fp for fp in font_paths if fp is not None]
+                # filter out None values from failed font path lookups,
+                # get rid of duplicates added via TTC ps name analysis
+                # (all ps names in a TTC have the same path)
+                valid_font_paths = set([fp for fp in font_paths if fp is not None])
                 available_fonts = sum(
                     pool.map(font_path_to_ffi, valid_font_paths), [])
             except Exception as e:
                 print(f'Error processing installed fonts: {e}')
                 return []
 
-    return available_fonts
+    return sorted(available_fonts, key=lambda f: f.path)
 
 
 def collect_font_objects(args):
-    available_fonts = get_available_fonts(args)
+    available_fonts = get_available_fonts(args.directory)
 
     if args.regex:  # filtering by possible regex
         available_fonts = filter_fonts_by_regex(available_fonts, args.regex)
