@@ -296,9 +296,12 @@ def collect_font_objects(args):
             return []
 
     return sorted(
+        # This will alphabetically sort .otf variants before equivalent .ttf versions.
+        # Every PS name is only used once, so that means that .ttf files will
+        # lose to .otfs if both exist -- but probably that’s ok.
         filtered_fonts, key=lambda fo: (
-            fo.suffix, fo.family_name,
-            fo.width_class, fo.weight_class, fo.ps_name, fo.font_number))
+            fo.family_name, fo.width_class, fo.weight_class,
+            fo.ps_name, fo.font_number, fo.suffix))
 
 
 def make_line(args, ffi):
