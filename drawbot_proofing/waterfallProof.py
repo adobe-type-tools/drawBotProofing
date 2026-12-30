@@ -69,7 +69,7 @@ def get_args():
     return parser.parse_args()
 
 
-def make_output_name(fonts):
+def make_output_name(fonts, vertical=True):
     '''
     Make a sensible filename for the PDF proof created.
 
@@ -89,14 +89,18 @@ def make_output_name(fonts):
         else:
             chunks.append(', '.join(all_family_names[:2]) + ' etc')
 
-    pdf_name = ' '.join(chunks) + '.pdf'
+    if vertical:
+        flag = 'v'
+    else:
+        flag = 'h'
+
+    pdf_name = f'{" ".join(chunks)}_{flag}.pdf'
     return pdf_name
 
 
-def make_proof(fonts, args):
+def make_v_proof(fonts, args):
     content_dir = Path(__file__).parent / '_content'
     v_content = read_text_file(content_dir / 'waterfall_vertical.txt')
-    h_content = read_text_file(content_dir / 'waterfall_horizontal.txt')
 
     db.newDrawing()
     pt_size = args.pointsize
@@ -125,6 +129,23 @@ def make_proof(fonts, args):
             )
             db.text(fs, (margin, offset))
 
+    output_name = make_output_name(fonts, vertical=True)
+    output_path = Path(f'~/Desktop/{output_name}').expanduser()
+    db.saveImage(output_path)
+    db.endDrawing()
+    print(f'saved vertical proof to {output_path}')
+    subprocess.call(['open', output_path])
+
+
+def make_h_proof(fonts, args):
+    content_dir = Path(__file__).parent / '_content'
+    h_content = read_text_file(content_dir / 'waterfall_horizontal.txt')
+
+    db.newDrawing()
+    pt_size = args.pointsize
+    leading = pt_size * 1.2
+    margin = 48
+
     # Create a page with horizontal waterfall content:
     db.newPage('LegalLandscape')
     top_line = db.height() - pt_size - margin
@@ -138,11 +159,11 @@ def make_proof(fonts, args):
 
         db.text(fs, (margin, offset))
 
-    output_name = make_output_name(fonts)
+    output_name = make_output_name(fonts, vertical=False)
     output_path = Path(f'~/Desktop/{output_name}').expanduser()
     db.saveImage(output_path)
     db.endDrawing()
-    print(f'saved to {output_path}')
+    print(f'saved horizontal proof to {output_path}')
     subprocess.call(['open', output_path])
 
 
@@ -169,7 +190,8 @@ def main():
     args = get_args()
     fonts = collect_fonts(args.input)
     if fonts:
-        make_proof(fonts, args)
+        make_v_proof(fonts, args)
+        make_h_proof(fonts, args)
     else:
         print(f'could not find any fonts')
 
