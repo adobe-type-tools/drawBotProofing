@@ -21,8 +21,9 @@ Input:
 
 '''
 
-import argparse
 import drawBot as db
+
+import argparse
 import logging
 import multiprocessing
 import re
@@ -36,7 +37,7 @@ from pathlib import Path
 
 from .proofing_helpers.formatter import RawDescriptionAndDefaultsFormatter
 from .proofing_helpers.globals import ADOBE_BLANK, FONT_MONO
-from .proofing_helpers.names import get_overlap_index, get_ps_name
+from .proofing_helpers.names import get_overlap_index
 
 logger = logging.getLogger('fontTools')
 logger.setLevel(level=logging.CRITICAL)
@@ -110,6 +111,10 @@ def get_args(args=None):
 class FontFileInfo:
     path: str
     ps_name: str
+    family_name: str
+    weight_class: int = 400
+    width_class: int = 5
+    cmap: dict = dict
     font_number: int = 0
     suffix: str = field(init=False)
 
@@ -121,7 +126,8 @@ class FontFileInfo:
 def get_installed_font_path(ps_name):
     ctFont = CoreText.CTFontDescriptorCreateWithNameAndSize(ps_name, 10)
     if ctFont is None:
-        print(f'The font "{ps_name}" is not installed')
+        pass
+        # print(f'The font "{ps_name}" is not installed')
     else:
         url = CoreText.CTFontDescriptorCopyAttribute(
             ctFont, CoreText.kCTFontURLAttribute)
@@ -152,49 +158,10 @@ def filter_fonts_by_regex(fonts, regex):
     return font_objects
 
 
-def get_ttc_styles(font_path):
-    '''
-    Return a dict of ttc font numbers to PS names
-    '''
-    ttc_styles = {}
-    tt_collection = ttLib.TTCollection(font_path)
-    for i, ttfont in enumerate(tt_collection.fonts):
-        ps_name = ttfont['name'].names[6].toUnicode()
-        ttc_styles[i] = ps_name
-    return ttc_styles
-
-
-def get_font_number_for_ps_name(font_path, ps_name):
-    ttc_style_dict = get_ttc_styles(font_path)
-    reversed_style_dict = {
-        value: key for (key, value) in ttc_style_dict.items()}
-    return reversed_style_dict.get(ps_name, 0)
-
-
-def get_cmap(font_path, ttc_arg=0):
-    '''
-    get the cmap from a font.
-    TTCs can be accessed via font number or PS name.
-    '''
-    if isinstance(ttc_arg, int):
-        font_number = ttc_arg
-        ttfont = ttLib.TTFont(font_path, fontNumber=font_number)
-    else:
-        ps_name = ttc_arg
-        font_number = get_font_number_for_ps_name(font_path, ps_name)
-        ttfont = ttLib.TTFont(font_path, fontNumber=font_number)
-
-    try:
-        return ttfont['cmap'].getBestCmap()
-    except Exception:
-        return {}
-
-
 def supports_chars(ffi, chars):
     support = False
-    cmap = get_cmap(ffi.path, ffi.font_number)
-
-    if cmap and set([ord(char) for char in chars]) <= cmap.keys():
+    to_support = set([ord(char) for char in chars])
+    if ffi.cmap and to_support <= set(ffi.cmap.keys()):
         support = True
 
     return ffi, support
@@ -206,16 +173,54 @@ def font_path_to_ffi(font_path):
     '''
     ffi_objects = []
     if font_path.suffix.lower() == '.ttc':
-        ttc_style_dict = get_ttc_styles(font_path)
-        for font_number, ps_name in ttc_style_dict.items():
-            ffi = FontFileInfo(font_path, ps_name, font_number)
-            ffi_objects.append(ffi)
+        try:
+            tt_collection = ttLib.TTCollection(font_path)
+            for font_number, f in enumerate(tt_collection.fonts):
+                ps_name = f['name'].getDebugName(6)
+                fn_options = (
+                    f['name'].getDebugName(16), f['name'].getDebugName(1), 'None')
+                family_name = next(n for n in fn_options if n)
+
+                try:
+                    weight_class = f['OS/2'].usWeightClass
+                    width_class = f['OS/2'].usWidthClass
+                except Exception:
+                    weight_class = 400
+                    width_class = 5
+
+                cmap = f['cmap'].getBestCmap()
+                ffi = FontFileInfo(
+                    font_path, ps_name, family_name,
+                    weight_class, width_class, cmap, font_number)
+                ffi_objects.append(ffi)
+        except Exception:
+            print(f'problem reading {font_path}')
+
     else:
-        ps_name = get_ps_name(font_path)
-        if ps_name is None:
-            ps_name = font_path.stem
-        ffi = FontFileInfo(font_path, ps_name)
-        ffi_objects.append(ffi)
+        try:
+            f = ttLib.TTFont(font_path)
+            ps_name = f['name'].getDebugName(6)
+            if ps_name is None:
+                ps_name = font_path.stem
+            fn_options = (
+                f['name'].getDebugName(16), f['name'].getDebugName(1), 'None')
+            family_name = next(n for n in fn_options if n)
+
+            try:
+                weight_class = f['OS/2'].usWeightClass
+                width_class = f['OS/2'].usWidthClass
+            except Exception:
+                weight_class = 400
+                width_class = 5
+
+            cmap = f['cmap'].getBestCmap()
+
+            ffi = FontFileInfo(
+                font_path, ps_name, family_name,
+                weight_class, width_class, cmap)
+            ffi_objects.append(ffi)
+        except Exception:
+            print(f'problem reading {font_path}')
 
     return ffi_objects
 
@@ -234,14 +239,15 @@ def get_available_fonts(path=None):
                 + list(path.rglob('*.tt[fc]'))
                 + list(path.rglob('*.TT[FC]')))
 
-            for font_path in font_paths:
-                if (
-                    font_path.parent.name != 'AFE'
-                    # The AFE folder contains weird fonts w/o outlines
-                    and font_path.stem not in EXCLUDE_FONTS
+            font_paths = [
+                p for p in font_paths
+                # The AFE folder contains weird fonts w/o outlines
+                if p.parent.name != 'AFE'
+                # special-case fonts (like LastResort or Adobe Notdef) are excluded
+                and p.stem not in EXCLUDE_FONTS]
 
-                ):
-                    available_fonts.extend(font_path_to_ffi(font_path))
+            with multiprocessing.Pool() as pool:
+                available_fonts = sum(pool.map(font_path_to_ffi, font_paths), [])
 
         elif path.is_file():
             available_fonts.extend(font_path_to_ffi(path))
@@ -251,7 +257,6 @@ def get_available_fonts(path=None):
     else:  # use installed fonts
         installed_fonts = db.installedFonts()
         print(f'Processing installed fonts...')
-        # there is a significant difference reported
 
         with multiprocessing.Pool() as pool:
             try:
@@ -260,8 +265,8 @@ def get_available_fonts(path=None):
                 # get rid of duplicates added via TTC ps name analysis
                 # (all ps names in a TTC have the same path)
                 valid_font_paths = set([fp for fp in font_paths if fp is not None])
-                available_fonts = sum(
-                    pool.map(font_path_to_ffi, valid_font_paths), [])
+                available_fonts = sum(pool.map(font_path_to_ffi, valid_font_paths), [])
+
             except Exception as e:
                 print(f'Error processing installed fonts: {e}')
                 return []
@@ -272,7 +277,8 @@ def get_available_fonts(path=None):
 def collect_font_objects(args):
     available_fonts = get_available_fonts(args.directory)
 
-    if args.regex:  # filtering by possible regex
+    # filtering by possible regex
+    if args.regex:
         available_fonts = filter_fonts_by_regex(available_fonts, args.regex)
 
     # filtering for character support
@@ -289,29 +295,16 @@ def collect_font_objects(args):
             print(f'Error checking character support: {e}')
             return []
 
-    # simple sorting by PS name -- this is imperfect but makes sense for
-    # installed fonts, or when a deep folder tree is parsed.
     return sorted(
-        filtered_fonts, key=lambda fo: (fo.ps_name, fo.font_number, fo.suffix))
-
-
-def make_pdf_name(args):
-    chars_safe = args.chars.replace('/', '_')  # remove slash from path
-
-    if args.directory:
-        short_dir = Path(args.directory).name
-        pdf_name = f'reference proof {chars_safe} ({short_dir}).pdf'
-
-    else:
-        pdf_name = f'reference proof {chars_safe} (installed fonts).pdf'
-
-    return pdf_name
+        filtered_fonts, key=lambda fo: (
+            fo.suffix, fo.family_name,
+            fo.width_class, fo.weight_class, fo.ps_name, fo.font_number))
 
 
 def make_line(args, ffi):
     '''
     Create a FormattedString with a line of content, using a font indicated
-    by ffi.path. A label with the PS name is added.
+    by ffi.path. Add a label with the font’s PS name.
     '''
     fs = db.FormattedString(
         args.chars + ' ',
@@ -325,6 +318,19 @@ def make_line(args, ffi):
         font=FONT_MONO,
         fontSize=10)
     return fs
+
+
+def make_pdf_name(args):
+    chars_safe = args.chars.replace('/', '_')  # remove slash from path
+
+    if args.directory:
+        short_dir = Path(args.directory).name
+        pdf_name = f'reference proof {chars_safe} ({short_dir}).pdf'
+
+    else:
+        pdf_name = f'reference proof {chars_safe} (installed fonts).pdf'
+
+    return pdf_name
 
 
 def make_document(args, formatted_strings):
@@ -360,6 +366,7 @@ def main(test_args=None):
 
         all_paths = [str(ffi.path) for ffi in font_objects]
         overlap_index = get_overlap_index(all_paths)
+        output_path = None
         sample_strings = []
 
         used_ps_names = []
@@ -368,7 +375,7 @@ def main(test_args=None):
                 try:
                     sample_strings.append(make_line(args, ffi))
                     used_ps_names.append(ffi.ps_name)
-                    print(str(ffi.path)[overlap_index:])
+                    # print(str(ffi.path)[overlap_index:])
                 except Exception:
                     # https://github.com/fonttools/fonttools/issues/4021
                     print('xxxx', str(ffi.path)[overlap_index:])
@@ -377,7 +384,7 @@ def main(test_args=None):
             output_path = make_document(args, sample_strings)
 
         if not args.headless:
-            if output_path.exists():
+            if output_path and output_path.exists():
                 print(output_path)
                 subprocess.call(['open', output_path])
             else:
