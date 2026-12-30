@@ -61,28 +61,63 @@ def make_doc_snippet(file):
 header = '''\
 # DrawBot scripts for proofing fonts and/or UFOs.
 
-## Prerequisites
+This is a collection of scripts to facilitate making proofing PDFs for fonts – proofs are an inherent part of the typeface design process.
 
-- we recommend using a Python virtual environment. You can easily create
-and activate one with the following commands in Terminal:
+I found these scripts useful in my day-to-day work, and I figured they may be useful for a bigger audience. Please understand that this collection of scripts grew organically, so they may not all follow the exact same structure – some scripts will accept both font and UFO files, while others will accept only fonts (for details, see the [Usage](#usage) section.)
 
-```bash
-python3 -m venv my_venv
-source my_venv/bin/activate
+**NB**: While this repository is called _DrawBot Proofing_, the scripts will not run in the DrawBot desktop application. The _DrawBot_ part comes from the use of the DrawBot Python module. Execute all scripts on the command line (run in Terminal) – see [Usage](#usage).
+
+
+## Installation
+
+Read full installation instructions in [INSTALLATION.md](INSTALLATION.md).
+
+
+## Usage
+
+After installation, the following commands will be available:
+
+### Proofing Tools accepting fonts and UFOs:
+- `glyph-proof` - compare glyphs
+- `glyphset-proof` - the whole glyphset on one page
+- `figure-spacing-proof` - compare figure spacing proofs
+- `vertical-metrics-comparison-proof` - compare vertical metrics across fonts
+
+### Proofing Tools accepting fonts:
+- `accent-proof` - check accents and their use accent proofs
+- `alphabet-proof` - various basic proofs for different writing systems
+- `charset-proof` - check for a given charset on one page
+- `context-proof` - see characters in context
+- `text-proof` - pages with example paragraphs
+- `unicode-chart-proof` - generate Unicode character charts
+- `vertical-metrics-proof` - visualize vertical metrics
+- `waterfall-proof` - create various waterfalls
+
+### Other Proofing Tools:
+- `overlay-font-proof` - overlay two fonts
+- `reference-proof` - compare multiple fonts side by side
+
+
+Once the package is installed, you can start using the tools in the Terminal:
+
+```sh
+# Make an Alphabet Proof
+alphabet-proof /path/to/your/font.otf
+
+# Make an proof to compare glyphs in 2 UFOs
+glyph-proof /path/to/one.ufo /path/to/another.ufo
+
+# Make a text proof using character set AL3
+text-proof -c al3 -f /path/to/your/font.otf
+
+# Get help for any command
+text-proof --help
+alphabet-proof --help
+
 ```
 
-- once you have a virtual environment activated, the proofing tools themselves
-can be installed via `pip`:
 
-```bash
-pip install git+https://github.com/adobe-type-tools/drawBotProofing.git
-```
-Further installation instructions can be found in [INSTALLATION.md](INSTALLATION.md).
-
-You’re now ready to start proofing!
-
-----
-
+## Tools
 '''
 
 footer = '''

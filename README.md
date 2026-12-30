@@ -1,9 +1,10 @@
 # DrawBot scripts for proofing fonts and/or UFOs.
 
-This is a collection of scripts to facilitate making proofing PDFs for fonts – proofs are an inherent part of the typeface design process. 
+This is a collection of scripts to facilitate making proofing PDFs for fonts – proofs are an inherent part of the typeface design process.
+
 I found these scripts useful in my day-to-day work, and I figured they may be useful for a bigger audience. Please understand that this collection of scripts grew organically, so they may not all follow the exact same structure – some scripts will accept both font and UFO files, while others will accept only fonts (for details, see the [Usage](#usage) section.)
 
-**NB**: While this repository is called _DrawBot Proofing_, the scripts will not run in the DrawBot desktop application. The _DrawBot_ part comes from the use of the DrawBot Python module. Execute all scripts on the command line (run in Terminal) – see [Quick Start](#quick-start).
+**NB**: While this repository is called _DrawBot Proofing_, the scripts will not run in the DrawBot desktop application. The _DrawBot_ part comes from the use of the DrawBot Python module. Execute all scripts on the command line (run in Terminal) – see [Usage](#usage).
 
 
 ## Installation
@@ -35,11 +36,10 @@ After installation, the following commands will be available:
 - `overlay-font-proof` - overlay two fonts
 - `reference-proof` - compare multiple fonts side by side
 
-## Quick Start
 
-Once the package is installed, you can start using the tools immediately:
+Once the package is installed, you can start using the tools in the Terminal:
 
-```bash
+```sh
 # Make an Alphabet Proof
 alphabet-proof /path/to/your/font.otf
 
@@ -47,7 +47,7 @@ alphabet-proof /path/to/your/font.otf
 glyph-proof /path/to/one.ufo /path/to/another.ufo
 
 # Make a text proof using character set AL3
-text-proof -c al3 -f /path/to/your/font.otf 
+text-proof -c al3 -f /path/to/your/font.otf
 
 # Get help for any command
 text-proof --help
@@ -327,14 +327,16 @@ Input:
 
 ### `waterfall-proof`
 
-Creates pages of example words for a list of fonts, arranged in waterfall-like
-fashion (both vertically and horizontally).
-
-The proof text comes from the waterfall_horizontal and waterfall_vertical text
-files found in the `_content` folder.
+Creates two documents of example words for a number of fonts, arranged in
+waterfall-like fashion (both vertically and horizontally). The default proof
+text can be overridden by the user.
 
 Input:
 * folder containing font files
+
+Optional input:
+* proofing mode (`-m`) -- `vertical` or `horizontal` or `both` (default is `both`)
+* text file for user-defined sample text
 
 ![waterfallProof.py](_images/waterfallProof_1.png)
 
