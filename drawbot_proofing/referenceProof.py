@@ -77,6 +77,7 @@ def get_args(args=None):
         action='store',
         metavar='POINTS',
         default=30,
+        type=int,
         help='point size')
 
     parser.add_argument(
@@ -306,7 +307,7 @@ def make_line(args, ffi):
     fs = db.FormattedString(
         args.chars + ' ',
         font=ffi.path,
-        fontSize=int(args.pt),
+        fontSize=args.pt,
         fontNumber=ffi.font_number,
         fallbackFont=ADOBE_BLANK,
     )
@@ -331,9 +332,9 @@ def make_pdf_name(args):
 
 
 def make_document(args, formatted_strings):
-    margin = int(args.pt)
+    margin = args.pt
     line_number = 0
-    line_height = int(args.pt) * 1.2
+    line_height = args.pt * 1.2
     pagespec = f'{args.pagesize}{"Landscape" if args.landscape else ""}'
 
     db.newDrawing()
