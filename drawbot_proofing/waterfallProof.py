@@ -19,6 +19,7 @@ Optional input:
 
 '''
 
+import math
 import argparse
 import subprocess
 import drawBot as db
@@ -130,26 +131,31 @@ def make_v_proof(fonts, args):
     leading = pt_size * 1.2
     margin = 48
 
+    feature_dict = {
+        'kern': not args.kerning_off,
+        'onum': args.onum,
+        'pnum': args.pnum,
+    }
+
     for line in content.split('\n'):
-
-        feature_dict = {
-            'kern': not args.kerning_off,
-            'onum': args.onum,
-            'pnum': args.pnum,
-        }
-
         db.newPage('Legal')
-        top_line = db.height() - pt_size - margin
-        offset = top_line
+        top_baseline = db.height() - margin - leading / 2
+        baseline = top_baseline
+
         for f_index, font in enumerate(fonts):
-            offset = top_line - f_index * leading
+
+            if baseline < margin:
+                db.newPage('Legal')
+                baseline = top_baseline
+
             fs = db.FormattedString(
                 line,
                 font=font,
                 fontSize=pt_size,
                 openTypeFeatures=feature_dict,
             )
-            db.text(fs, (margin, offset))
+            db.text(fs, (margin, baseline))
+            baseline -= leading
 
     output_name = make_output_name(fonts, vertical=True)
     output_path = Path(f'~/Desktop/{output_name}').expanduser()
@@ -172,17 +178,33 @@ def make_h_proof(fonts, args):
     leading = pt_size * 1.2
     margin = 48
 
-    db.newPage('LegalLandscape')
-    top_line = db.height() - pt_size - margin
+    content_list = content.split('\n')
+    page_ht = db.sizes()['LegalLandscape'][1]
+    lines_per_page = math.floor((page_ht - margin) / leading)
+    num_pages = math.ceil(len(content_list) / lines_per_page)
 
-    for word_index, word in enumerate(content.split('\n')):
-        offset = top_line - word_index * leading
+    feature_dict = {
+        'kern': not args.kerning_off,
+        'onum': args.onum,
+        'pnum': args.pnum,
+    }
 
-        fs = db.FormattedString(fontSize=pt_size)
-        for font in fonts:
-            fs.append(word, font=font)
+    for _ in range(num_pages):
+        db.newPage('LegalLandscape')
+        top_baseline = db.height() - margin - leading / 2
+        baseline = top_baseline
+        for _ in range(lines_per_page):
+            if content_list:
+                word = content_list.pop(0)
+                fs = db.FormattedString(
+                    fontSize=pt_size,
+                    openTypeFeatures=feature_dict,
+                )
+                for font in fonts:
+                    fs.append(word, font=font)
 
-        db.text(fs, (margin, offset))
+                db.text(fs, (margin, baseline))
+                baseline -= leading
 
     output_name = make_output_name(fonts, vertical=False)
     output_path = Path(f'~/Desktop/{output_name}').expanduser()
