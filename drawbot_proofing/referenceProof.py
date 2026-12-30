@@ -167,6 +167,32 @@ def supports_chars(ffi, chars):
     return ffi, support
 
 
+def build_ffi(f, font_path):
+    '''
+    assemble FontFileInfo container from fontTools font object
+    '''
+    ps_name = f['name'].getDebugName(6)
+    if ps_name is None:
+        ps_name = font_path.stem
+    fn_options = (
+        f['name'].getDebugName(16), f['name'].getDebugName(1), 'None')
+    family_name = next(n for n in fn_options if n)
+
+    try:
+        weight_class = f['OS/2'].usWeightClass
+        width_class = f['OS/2'].usWidthClass
+    except Exception:
+        weight_class = 400
+        width_class = 5
+
+    cmap = f['cmap'].getBestCmap()
+
+    ffi = FontFileInfo(
+        font_path, ps_name, family_name,
+        weight_class, width_class, cmap)
+    return ffi
+
+
 def font_path_to_ffi(font_path):
     '''
     Return a list of one (otf/ttf) or multiple (ttc) font file info objects.
@@ -176,22 +202,8 @@ def font_path_to_ffi(font_path):
         try:
             tt_collection = ttLib.TTCollection(font_path)
             for font_number, f in enumerate(tt_collection.fonts):
-                ps_name = f['name'].getDebugName(6)
-                fn_options = (
-                    f['name'].getDebugName(16), f['name'].getDebugName(1), 'None')
-                family_name = next(n for n in fn_options if n)
-
-                try:
-                    weight_class = f['OS/2'].usWeightClass
-                    width_class = f['OS/2'].usWidthClass
-                except Exception:
-                    weight_class = 400
-                    width_class = 5
-
-                cmap = f['cmap'].getBestCmap()
-                ffi = FontFileInfo(
-                    font_path, ps_name, family_name,
-                    weight_class, width_class, cmap, font_number)
+                ffi = build_ffi(f, font_path)
+                ffi.font_number = font_number
                 ffi_objects.append(ffi)
         except Exception:
             print(f'problem reading {font_path}')
@@ -199,25 +211,7 @@ def font_path_to_ffi(font_path):
     else:
         try:
             f = ttLib.TTFont(font_path)
-            ps_name = f['name'].getDebugName(6)
-            if ps_name is None:
-                ps_name = font_path.stem
-            fn_options = (
-                f['name'].getDebugName(16), f['name'].getDebugName(1), 'None')
-            family_name = next(n for n in fn_options if n)
-
-            try:
-                weight_class = f['OS/2'].usWeightClass
-                width_class = f['OS/2'].usWidthClass
-            except Exception:
-                weight_class = 400
-                width_class = 5
-
-            cmap = f['cmap'].getBestCmap()
-
-            ffi = FontFileInfo(
-                font_path, ps_name, family_name,
-                weight_class, width_class, cmap)
+            ffi = build_ffi(f, font_path)
             ffi_objects.append(ffi)
         except Exception:
             print(f'problem reading {font_path}')
