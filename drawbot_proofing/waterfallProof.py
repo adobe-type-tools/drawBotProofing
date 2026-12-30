@@ -49,6 +49,14 @@ def get_args():
         help='point size')
 
     parser.add_argument(
+        '-m',
+        '--mode',
+        choices=['vertical', 'horizontal', 'both'],
+        default='both',
+        required=False,
+        help='output mode')
+
+    parser.add_argument(
         '-k', '--kerning_off',
         default=False,
         action='store_true',
@@ -189,9 +197,17 @@ def collect_fonts(inputs):
 def main():
     args = get_args()
     fonts = collect_fonts(args.input)
+
+    if args.mode == 'both':
+        modes = ['vertical', 'horizontal']
+    else:
+        modes = [args.mode]
+
     if fonts:
-        make_v_proof(fonts, args)
-        make_h_proof(fonts, args)
+        if 'vertical' in modes:
+            make_v_proof(fonts, args)
+        if 'horizontal' in modes:
+            make_h_proof(fonts, args)
     else:
         print(f'could not find any fonts')
 
