@@ -42,7 +42,7 @@ def get_args():
         help='font file(s) or folder(s)')
 
     parser.add_argument(
-        '--pointsize', '-p',
+        '-p', '--pointsize',
         action='store',
         default=40,
         type=int,
