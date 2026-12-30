@@ -318,11 +318,16 @@ def make_line(args, ffi):
     return fs
 
 
-def make_pdf_name(args):
-    chars_safe = args.chars.replace('/', '_')  # remove slash from path
+def make_pdf_name(chars, directory=None):
+    '''
+    assemble PDF name based on proofing options
+    '''
 
-    if args.directory:
-        short_dir = Path(args.directory).name
+    # remove disallowed characters from string used in file name
+    chars_safe = ''.join(['_' if c in '/:' else c for c in chars])
+
+    if directory:
+        short_dir = Path(directory).name
         pdf_name = f'reference proof {chars_safe} ({short_dir}).pdf'
 
     else:
@@ -348,7 +353,7 @@ def make_document(args, formatted_strings):
             db.newPage(pagespec)
             line_number = 0
 
-    pdf_name = make_pdf_name(args)
+    pdf_name = make_pdf_name(args.chars, args.directory)
     output_path = Path(f'~/Desktop/{pdf_name}').expanduser()
     db.saveImage(output_path)
     db.endDrawing()
