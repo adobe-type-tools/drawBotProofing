@@ -6,14 +6,16 @@
 # it.
 
 '''
-Creates pages of example words for a list of fonts, arranged in waterfall-like
-fashion (both vertically and horizontally).
-
-The proof text comes from the waterfall_horizontal and waterfall_vertical text
-files found in the `_content` folder.
+Creates two documents of example words for a number of fonts, arranged in
+waterfall-like fashion (both vertically and horizontally). The default proof
+text can be overridden by the user.
 
 Input:
 * folder containing font files
+
+Optional input:
+* proofing mode (`-m`) -- `vertical` or `horizontal` or `both` (default is `both`)
+* text file for user-defined sample text
 
 '''
 
@@ -26,6 +28,9 @@ from .proofing_helpers import fontSorter
 from .proofing_helpers.files import get_font_paths, read_text_file
 from .proofing_helpers.formatter import RawDescriptionAndDefaultsFormatter
 from .proofing_helpers.names import get_family_name, get_name_overlap
+
+
+CONTENT_DIR = Path(__file__).parent / '_content'
 
 
 def get_args():
@@ -55,6 +60,12 @@ def get_args():
         default='both',
         required=False,
         help='output mode')
+
+    parser.add_argument(
+        '-t', '--text_file',
+        action='store',
+        metavar='FILE',
+        help='text file (for user-defined output)')
 
     parser.add_argument(
         '-k', '--kerning_off',
@@ -107,16 +118,19 @@ def make_output_name(fonts, vertical=True):
 
 
 def make_v_proof(fonts, args):
-    content_dir = Path(__file__).parent / '_content'
-    v_content = read_text_file(content_dir / 'waterfall_vertical.txt')
+    # create a new page for each word in the vertical content text file:
+
+    if args.text_file:
+        content = read_text_file(args.text_file)
+    else:
+        content = read_text_file(CONTENT_DIR / 'waterfall_vertical.txt')
 
     db.newDrawing()
     pt_size = args.pointsize
     leading = pt_size * 1.2
     margin = 48
 
-    # create a new page for each word in the vertical content text file:
-    for line in v_content.split('\n'):
+    for line in content.split('\n'):
 
         feature_dict = {
             'kern': not args.kerning_off,
@@ -146,19 +160,22 @@ def make_v_proof(fonts, args):
 
 
 def make_h_proof(fonts, args):
-    content_dir = Path(__file__).parent / '_content'
-    h_content = read_text_file(content_dir / 'waterfall_horizontal.txt')
+    # Create a page with horizontal waterfall content:
+
+    if args.text_file:
+        content = read_text_file(args.text_file)
+    else:
+        content = read_text_file(CONTENT_DIR / 'waterfall_horizontal.txt')
 
     db.newDrawing()
     pt_size = args.pointsize
     leading = pt_size * 1.2
     margin = 48
 
-    # Create a page with horizontal waterfall content:
     db.newPage('LegalLandscape')
     top_line = db.height() - pt_size - margin
 
-    for word_index, word in enumerate(h_content.split('\n')):
+    for word_index, word in enumerate(content.split('\n')):
         offset = top_line - word_index * leading
 
         fs = db.FormattedString(fontSize=pt_size)
