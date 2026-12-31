@@ -305,8 +305,12 @@ def main():
     args = get_args()
     fonts = []
     for item in args.input:
-        if Path(item).exists():
-            fonts.extend(get_font_paths(item))
+        i_path = Path(item)
+        if i_path.exists():
+            if i_path.suffix.lower() in ['.otf', '.ttf']:
+                fonts.extend(get_font_paths(item))
+            else:
+                print(f'{i_path.suffix} files are not supported')
         else:
             print(f'{item} is not a valid path')
 
